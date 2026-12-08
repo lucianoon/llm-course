@@ -78,19 +78,59 @@ def test_dependency_security_floors_are_preserved() -> None:
     assert 'override-dependencies = ["setuptools>=83"]' in pyproject
 
 
-def test_curriculum_counts_and_cross_references_are_consistent() -> None:
-    plano = (ROOT / "PLANO-MESTRE.md").read_text(encoding="utf-8")
-    trilha = (ROOT / "TRILHA-ESSENCIAL.md").read_text(encoding="utf-8")
-    fase3 = (ROOT / "FASE-3-MAESTRIA.md").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+def _text(name: str) -> str:
+    return (ROOT / name).read_text(encoding="utf-8")
 
-    assert len(list(ROOT.glob("modulo-*/lab_mlx.py"))) == 8
-    assert "8 labs MLX" in plano
-    assert "19 módulos" in fase3
+
+def _claimed(pattern: str, text: str) -> set[int]:
+    """Números que a documentação declara para uma contagem (ex.: ``(\\d+) labs MLX``)."""
+    return {int(valor) for valor in re.findall(pattern, text)}
+
+
+def test_documented_counts_match_the_repository() -> None:
+    # Os testes comparam o número escrito na documentação com o que existe em disco.
+    # Mudar a redação em volta não quebra nada; mudar o número sem mudar o repo, sim.
+    n_modulos = len(_modules())
+    n_labs = len(laboratory_scripts())
+    n_mlx = len(list(ROOT.glob("modulo-*/lab_mlx.py")))
+
+    assert _claimed(r"(\d+) módulos", _text("README.md")) == {n_modulos}
+    assert _claimed(r"(\d+) scripts de laboratório", _text("README.md")) == {n_labs}
+    assert _claimed(r"\*\*(\d+) módulos", _text("FASE-3-MAESTRIA.md")) == {n_modulos}
+    assert _claimed(r"(\d+) labs MLX", _text("PLANO-MESTRE.md")) == {n_mlx}
+
+
+def test_reading_route_points_to_runnable_material() -> None:
+    """Cada linha da rota do README aponta para uma pasta que cumpre o que a linha promete."""
+    linhas = re.findall(
+        r"^\| \d+ \| \[[^\]]+\]\(([^)]+)/\) \|.*\| ([^|]+) \|$",
+        _text("README.md"),
+        flags=re.MULTILINE,
+    )
+    assert len(linhas) >= 13, "tabela da rota não foi encontrada no README"
+
+    for pasta, onde_roda in linhas:
+        destino = ROOT / pasta
+        assert destino.is_dir(), pasta
+        if onde_roda.strip() == "CPU":
+            # "CPU" só é verdade se existir um lab que não exige Mac nem GPU.
+            assert (destino / "lab_cpu.py").is_file() or (destino / "lab.py").is_file(), pasta
+        else:
+            # Única linha sem lab: o projeto, com template e protocolo de validação.
+            assert (destino / "projeto-template").is_dir(), pasta
+
+
+def test_cross_references_between_tracks_resolve() -> None:
+    trilha = _text("TRILHA-ESSENCIAL.md")
+    certificacao = _text("TRILHA-CERTIFICACAO-12-SEMANAS.md")
+
+    assert "FASE-3-MAESTRIA.md" in trilha
+    assert "modulo-12-projeto/" in trilha
+    # Regressão: a trilha já citou módulos 19–21, que nunca existiram.
     assert "19–21" not in trilha
-    assert "FASE-3-MAESTRIA.md · etapa 3" in trilha
-    assert "O módulo 12 é a exceção" in readme
-    assert "substitui o laboratório e os exercícios por um projeto" in readme
+    # A certificação precisa dizer por qual lab de SFT começar, e ele precisa existir.
+    assert "lab_cpu.py" in certificacao
+    assert (ROOT / "modulo-05-sft" / "lab_cpu.py").is_file()
 
 
 def test_sft_hardware_claim_is_explicit() -> None:
