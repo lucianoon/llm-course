@@ -13,7 +13,9 @@ authors = [
   { name = "Luciano de Oliveira Nunes" },
 ]
 keywords = ["llm", "fine-tuning", "rag", "agents", "portuguese"]
-requires-python = ">=3.11,<3.13"
+# Piso 3.11.5: as versões corrigidas do soupsieve (>=3.0.2) exigem esse patch. Com
+# ">=3.11" o lockfile mantinha um soupsieve vulnerável para Python 3.11.0–3.11.4.
+requires-python = ">=3.11.5,<3.13"
 dependencies = []
 
 
