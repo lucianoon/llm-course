@@ -52,7 +52,7 @@ gpu = [
   "huggingface-hub>=0.34,<3",
 ]
 serving = [
-  "vllm>=0.11,<1",
+  "vllm>=0.32,<1",
   "httpx>=0.28,<1",
 ]
 tracking = [
