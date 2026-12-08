@@ -435,6 +435,8 @@ class TestReproducao(unittest.TestCase):
             )
             self.assertEqual(arquivo.parent, raiz / "resultados" / "modulo-01" / "lab")
             self.assertEqual(arquivo.parent.parent.parent, raiz / "resultados")
+            # Nome documentado em resultados/README.md: <AAAA-MM-DD>-<commit8>.json
+            self.assertRegex(arquivo.name, r"^\d{4}-\d{2}-\d{2}-.{1,8}\.json$")
             registro = json.loads(arquivo.read_text(encoding="utf-8"))
             self.assertEqual(registro["experimento"], "modulo-01/lab")
             self.assertIn("executado_em", registro)

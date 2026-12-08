@@ -64,6 +64,6 @@ def registrar_reproducao(
     }
     pasta = raiz / "resultados" / experimento
     pasta.mkdir(parents=True, exist_ok=True)
-    arquivo = pasta / f"{agora.strftime('%Y%m%d')}-{registro['commit'][:8]}.json"
+    arquivo = pasta / f"{agora.strftime('%Y-%m-%d')}-{registro['commit'][:8]}.json"
     arquivo.write_text(json.dumps(registro, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return arquivo
