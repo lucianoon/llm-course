@@ -409,6 +409,19 @@ class TestEvalCi(unittest.TestCase):
 
         self.assertEqual(main(), 0)
 
+    def test_registrar_grava_reproducao_valida(self):
+        from tools.eval_ci import EXPERIMENTO, main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp)
+            self.assertEqual(main(["--registrar"], raiz=raiz), 0)
+            arquivos = list((raiz / "resultados" / EXPERIMENTO).glob("*.json"))
+            self.assertEqual(len(arquivos), 1)
+            registro = json.loads(arquivos[0].read_text(encoding="utf-8"))
+            self.assertGreater(registro["amostra_n"], 0)
+            self.assertGreaterEqual(registro["metricas"]["conjunto_dourado_acuracia"], 0.6)
+            self.assertGreater(registro["metricas"]["disjuntor_recusas"], 0)
+
 
 class TestReproducao(unittest.TestCase):
     def test_grava_no_esquema_e_retorna_caminho(self):

@@ -8,14 +8,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def registros() -> list[dict]:
+def registros(raiz: Path = ROOT) -> list[dict]:
+    """Lê os registros preservados sob ``raiz/resultados`` (padrão: este repositório)."""
     itens = []
-    for caminho in sorted((ROOT / "resultados").rglob("*.json")):
+    for caminho in sorted((raiz / "resultados").rglob("*.json")):
         try:
             valor = json.loads(caminho.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        valor["_arquivo"] = str(caminho.relative_to(ROOT))
+        valor["_arquivo"] = str(caminho.relative_to(raiz))
         itens.append(valor)
     return itens
 

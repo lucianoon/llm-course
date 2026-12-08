@@ -17,7 +17,7 @@ from pathlib import Path
 from tools.check_docs import check_markdown, check_module_conventions
 from tools.modelos import RESOLVIDA_EM_RUNTIME, resolver_revision
 from tools.status_evidencias import registros
-from tools.validar_resultados import REQUIRED
+from tools.validar_resultados import REQUIRED, validate_file
 from tools.validate_labs import DRY_RUN_SCRIPTS, laboratory_scripts
 
 
@@ -137,5 +137,26 @@ def test_model_revision_helper_preserves_explicit_revision() -> None:
     assert resolver_revision("qualquer/modelo", "abc123") == "abc123"
 
 
-def test_evidence_status_reads_empty_repository_without_failure() -> None:
-    assert registros() == []
+def test_evidence_status_reads_empty_repository_without_failure(tmp_path: Path) -> None:
+    # Diretório temporário: o teste não pode depender de `resultados/` estar vazio,
+    # senão a primeira reprodução versionada quebraria o CI.
+    assert registros(tmp_path) == []
+
+
+def test_evidence_status_lists_preserved_records(tmp_path: Path) -> None:
+    pasta = tmp_path / "resultados" / "modulo-00" / "lab"
+    pasta.mkdir(parents=True)
+    (pasta / "20260101-abcdef12.json").write_text(
+        '{"experimento": "modulo-00/lab", "amostra_n": 3}', encoding="utf-8"
+    )
+    (pasta / "corrompido.json").write_text("{", encoding="utf-8")
+
+    itens = registros(tmp_path)
+
+    assert [item["experimento"] for item in itens] == ["modulo-00/lab"]
+    assert itens[0]["_arquivo"] == "resultados/modulo-00/lab/20260101-abcdef12.json"
+
+
+def test_preserved_records_in_repository_are_valid() -> None:
+    arquivos = sorted((ROOT / "resultados").rglob("*.json"))
+    assert [erro for arquivo in arquivos for erro in validate_file(arquivo)] == []

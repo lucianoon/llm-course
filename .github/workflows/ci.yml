@@ -2,7 +2,16 @@ name: verificacoes
 
 on:
   push:
+    # Só a main: em PR, o evento pull_request já cobre o branch e evita rodar tudo 2×.
+    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   testes-rapidos:
@@ -58,6 +67,20 @@ jobs:
         # Avaliação como portão: reexecuta o lab de produção e valida que o conjunto
         # dourado passa do piso, o serviço mantém sucesso e o disjuntor abre.
         run: uv run python tools/eval_ci.py
+      - name: Registrar reprodução do portão (módulo 19)
+        # Um registro por execução do CI, no schema de EVIDENCIAS.md. Fica como artefato;
+        # para versionar, rode o mesmo comando localmente e faça commit do JSON.
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.11'
+        run: |
+          uv run python tools/eval_ci.py --registrar
+          uv run python tools/validar_resultados.py
+      - name: Publicar registro de reprodução
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.11'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reproducao-modulo-19
+          path: resultados/modulo-19/lab_cpu/*.json
+          if-no-files-found: error
       - name: Executar labs CPU de SFT, supervisão e QAT
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.11'
         run: |

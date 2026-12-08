@@ -19,7 +19,7 @@ Obrigado por ajudar a tornar este curso mais correto, reproduzível e acessível
 5. Execute as verificações locais:
 
 ```bash
-uv sync --extra dev --extra test --locked
+uv sync --extra cpu --extra dev --extra test --locked
 uv run python tools/build_notebooks.py
 uv run ruff check .
 uv run python -m pytest
