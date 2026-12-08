@@ -1,0 +1,20 @@
+{
+  "experimento": "modulo-19/lab_cpu",
+  "commit": "af3e93722f2b24b3556d4590c902efeb12f21f9f",
+  "executado_em": "2026-12-08T19:09:04.911395+00:00",
+  "comando": "uv run python tools/eval_ci.py --registrar",
+  "python": "3.12.3",
+  "plataforma": "Linux-x86_64",
+  "seed": 0,
+  "modelos": [],
+  "dados": [],
+  "amostra_n": 5,
+  "metricas": {
+    "conjunto_dourado_acertos": 4,
+    "conjunto_dourado_acuracia": 0.8,
+    "piso_gate": 0.6,
+    "servico_sucesso": 1.0,
+    "disjuntor_recusas": 2
+  },
+  "observacoes": "Modelo simulado determinístico (ModeloFAQ), sem pesos nem dados externos. Mede a integridade do lab, não a qualidade de um LLM."
+}
