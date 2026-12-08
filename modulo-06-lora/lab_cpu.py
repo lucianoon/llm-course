@@ -333,8 +333,11 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 V5 = int(transformers.__version__.split(".")[0]) >= 5
 DTYPE_KW = {"dtype": torch.float32} if V5 else {"torch_dtype": torch.float32}
 
-qwen = AutoModelForCausalLM.from_pretrained("Qwen/Qwen2.5-0.5B-Instruct", **DTYPE_KW)
-tok_qwen = AutoTokenizer.from_pretrained("Qwen/Qwen2.5-0.5B-Instruct")
+# Commit do modelo no Hugging Face Hub. Fixar a revisão garante que os pesos e o
+# tokenizer desta execução são os mesmos de amanhã (registro: tools/modelos.py).
+REVISAO_QWEN = "7ae557604adf67be50417f59c2c2f167def9a775"
+qwen = AutoModelForCausalLM.from_pretrained("Qwen/Qwen2.5-0.5B-Instruct", revision=REVISAO_QWEN, **DTYPE_KW)
+tok_qwen = AutoTokenizer.from_pretrained("Qwen/Qwen2.5-0.5B-Instruct", revision=REVISAO_QWEN)
 qcfg = qwen.config
 print(f"Qwen2.5-0.5B: {sum(p.numel() for p in qwen.parameters()):,} parâmetros")
 

@@ -44,8 +44,11 @@ def obter_rope_theta(cfg):
 
 # attn_implementation="eager" é necessário para extrair mapas de atenção (Lab 7)
 # e garante comparação numérica limpa no Lab 8.
-tok = AutoTokenizer.from_pretrained(QWEN)
-model = AutoModelForCausalLM.from_pretrained(QWEN, attn_implementation="eager", **DTYPE_KW)
+# Commit do modelo no Hugging Face Hub. Fixar a revisão garante que os pesos e o
+# tokenizer desta execução são os mesmos de amanhã (registro: tools/modelos.py).
+REVISAO_QWEN = "7ae557604adf67be50417f59c2c2f167def9a775"
+tok = AutoTokenizer.from_pretrained(QWEN, revision=REVISAO_QWEN)
+model = AutoModelForCausalLM.from_pretrained(QWEN, revision=REVISAO_QWEN, attn_implementation="eager", **DTYPE_KW)
 model.eval()
 cfg = model.config
 

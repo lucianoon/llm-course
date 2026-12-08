@@ -14,6 +14,11 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+# Revisão fixada do modelo de embeddings padrão (espelha tools/modelos.REVISOES_FIXADAS).
+REVISOES_EMBEDDINGS = {
+    "intfloat/multilingual-e5-small": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+}
+
 PERGUNTAS = [
     ("Quantos bytes por parâmetro custa o full fine-tune com AdamW?", "16 bytes", {"modulo-01-fundamentos", "modulo-03-treino", "modulo-06-lora"}),
     ("Que fração dos parâmetros de um bloco transformer está no MLP?", "87,7%", {"modulo-02-attention", "modulo-06-lora", "modulo-11-inferencia"}),
@@ -234,8 +239,10 @@ class IndiceRAG:
             ate_modulo=ate_modulo,
         )
         self.bm25 = BM25([chunk.texto for chunk in self.chunks])
-        self.tokenizer = AutoTokenizer.from_pretrained(modelo_embeddings)
-        self.encoder = AutoModel.from_pretrained(modelo_embeddings)
+        # Modelo conhecido usa a revisão fixada; outro modelo cai na revisão padrão do Hub.
+        revisao = REVISOES_EMBEDDINGS.get(modelo_embeddings)
+        self.tokenizer = AutoTokenizer.from_pretrained(modelo_embeddings, revision=revisao)
+        self.encoder = AutoModel.from_pretrained(modelo_embeddings, revision=revisao)
         self.encoder.eval()
         self.embeddings = self._embed(
             [f"passage: {chunk.texto}" for chunk in self.chunks]
