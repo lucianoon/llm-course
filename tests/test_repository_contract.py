@@ -231,10 +231,12 @@ def _pretrained_calls(script: Path) -> list[tuple[str | None, str | None, int]]:
             isinstance(no, ast.Call)
             and isinstance(no.func, ast.Attribute)
             and no.func.attr == "from_pretrained"
-            and no.args
         ):
             revisao = next((k.value for k in no.keywords if k.arg == "revision"), None)
-            chamadas.append((valor(no.args[0]), valor(revisao), no.lineno))
+            modelo = no.args[0] if no.args else next(
+                (k.value for k in no.keywords if k.arg == "pretrained_model_name_or_path"), None
+            )
+            chamadas.append((valor(modelo), valor(revisao), no.lineno))
     return chamadas
 
 
@@ -260,3 +262,9 @@ def test_pinned_revisions_are_full_commit_hashes() -> None:
         assert re.fullmatch(r"[0-9a-f]{40}", revisao), modelo
     for modelo, revisao in REVISOES_EMBEDDINGS.items():
         assert REVISOES_FIXADAS[modelo] == revisao, modelo
+
+
+def test_pretrained_keyword_and_missing_revision(tmp_path: Path) -> None:
+    script = tmp_path / "lab.py"
+    script.write_text('AutoModel.from_pretrained(pretrained_model_name_or_path="gpt2")\n', encoding="utf-8")
+    assert _pretrained_calls(script) == [("gpt2", None, 1)]

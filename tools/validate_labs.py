@@ -12,6 +12,8 @@ import json
 import os
 import subprocess
 import sys
+import time
+import platform
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -79,6 +81,54 @@ def validate_dry_runs() -> list[str]:
     return errors
 
 
+CPU_INTEGRATION_LABS = [
+    "modulo-01-fundamentos/lab.py",
+    "modulo-02-attention/lab.py",
+    "modulo-04-dados/lab.py",
+    "modulo-06-lora/lab_cpu.py",
+    "modulo-07-reasoning/lab_cpu.py",
+    "modulo-08-dpo/lab_cpu.py",
+    "modulo-10-distillation/lab_cpu.py",
+    "modulo-13-rag/lab_cpu.py",
+    "modulo-14-avaliacao/lab_cpu.py",
+    "modulo-15-agentes/lab_cpu.py",
+    "modulo-16-interpretabilidade/lab_cpu.py"
+]
+
+
+def validate_cpu_integration(output: Path) -> int:
+    from tools.modelos import REVISOES_FIXADAS
+    from huggingface_hub import HfApi
+
+    output.mkdir(parents=True, exist_ok=False)
+    report = {"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+              "python": sys.version, "platform": platform.platform(), "models": {}, "labs": []}
+    api = HfApi()
+    for model, revision in REVISOES_FIXADAS.items():
+        try:
+            actual = api.model_info(model, revision=revision).sha
+            report["models"][model] = {"expected": revision, "actual": actual, "status": "PASS" if actual == revision else "FAIL"}
+        except Exception as error:
+            report["models"][model] = {"expected": revision, "status": "BLOCKED", "error": str(error)}
+    for lab in CPU_INTEGRATION_LABS:
+        start = time.monotonic()
+        log = output / (Path(lab).parent.name + ".log")
+        code = None
+        with log.open("w", encoding="utf-8") as stream:
+            try:
+                code = subprocess.run([sys.executable, str(ROOT / lab)], cwd=ROOT,
+                    stdout=stream, stderr=subprocess.STDOUT, timeout=7200,
+                    env={**os.environ, "CUDA_VISIBLE_DEVICES": "", "MPLBACKEND": "Agg", "PYTHONUNBUFFERED": "1"}).returncode
+                status = "PASS" if code == 0 else "FAIL"
+            except (OSError, subprocess.TimeoutExpired) as error:
+                stream.write(str(error))
+                status = "BLOCKED"
+        report["labs"].append({"lab": lab, "status": status, "exit_code": code,
+                               "duration_seconds": time.monotonic() - start, "log": log.name})
+        (output / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return int(any(x["status"] != "PASS" for x in [*report["models"].values(), *report["labs"]]))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -86,7 +136,10 @@ def main() -> int:
         action="store_true",
         help="verifica somente a sintaxe e não executa os modos --dry-run",
     )
+    parser.add_argument("--cpu-integration", type=Path, help="executa labs reais e grava evidências operacionais fora de resultados/")
     args = parser.parse_args()
+    if args.cpu_integration:
+        return validate_cpu_integration(args.cpu_integration)
 
     scripts = laboratory_scripts()
     errors = validate_syntax(scripts)
