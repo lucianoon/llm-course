@@ -14,6 +14,12 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from tools.modelos import REVISOES_FIXADAS
+
+REVISOES_EMBEDDINGS = {
+    "intfloat/multilingual-e5-small": REVISOES_FIXADAS["intfloat/multilingual-e5-small"],
+}
+
 PERGUNTAS = [
     ("Quantos bytes por parâmetro custa o full fine-tune com AdamW?", "16 bytes", {"modulo-01-fundamentos", "modulo-03-treino", "modulo-06-lora"}),
     ("Que fração dos parâmetros de um bloco transformer está no MLP?", "87,7%", {"modulo-02-attention", "modulo-06-lora", "modulo-11-inferencia"}),
@@ -221,6 +227,7 @@ class IndiceRAG:
         modelo_embeddings: str = "intfloat/multilingual-e5-small",
         excluir_modulos: set[str] | None = None,
         ate_modulo: int | None = None,
+        revision: str | None = None,
     ):
         import torch
         from torch.nn import functional
@@ -234,8 +241,10 @@ class IndiceRAG:
             ate_modulo=ate_modulo,
         )
         self.bm25 = BM25([chunk.texto for chunk in self.chunks])
-        self.tokenizer = AutoTokenizer.from_pretrained(modelo_embeddings)
-        self.encoder = AutoModel.from_pretrained(modelo_embeddings)
+        # Modelo conhecido usa a revisão fixada; outro modelo cai na revisão padrão do Hub.
+        revisao = revision if revision is not None else REVISOES_EMBEDDINGS.get(modelo_embeddings)
+        self.tokenizer = AutoTokenizer.from_pretrained(modelo_embeddings, revision=revisao)
+        self.encoder = AutoModel.from_pretrained(modelo_embeddings, revision=revisao)
         self.encoder.eval()
         self.embeddings = self._embed(
             [f"passage: {chunk.texto}" for chunk in self.chunks]

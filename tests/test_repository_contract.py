@@ -15,7 +15,8 @@ import re
 from pathlib import Path
 
 from tools.check_docs import check_markdown, check_module_conventions
-from tools.modelos import RESOLVIDA_EM_RUNTIME, resolver_revision
+from tools.modelos import RESOLVIDA_EM_RUNTIME, REVISOES_FIXADAS, resolver_revision
+from tools.rag import REVISOES_EMBEDDINGS
 from tools.status_evidencias import registros
 from tools.validar_resultados import REQUIRED, validate_file
 from tools.validate_labs import DRY_RUN_SCRIPTS, laboratory_scripts
@@ -200,3 +201,70 @@ def test_evidence_status_lists_preserved_records(tmp_path: Path) -> None:
 def test_preserved_records_in_repository_are_valid() -> None:
     arquivos = sorted((ROOT / "resultados").rglob("*.json"))
     assert [erro for arquivo in arquivos for erro in validate_file(arquivo)] == []
+
+
+def _pretrained_calls(script: Path) -> list[tuple[str | None, str | None, int]]:
+    """(modelo, revisão, linha) de cada ``X.from_pretrained(...)`` do script.
+
+    Nomes são resolvidos pelas constantes de módulo (``QWEN = "..."``); o que não for
+    literal nem constante volta como ``None``.
+    """
+    tree = ast.parse(script.read_text(encoding="utf-8"), filename=str(script))
+    constantes = {
+        alvo.id: no.value.value
+        for no in tree.body
+        if isinstance(no, ast.Assign) and isinstance(no.value, ast.Constant)
+        for alvo in no.targets
+        if isinstance(alvo, ast.Name) and isinstance(no.value.value, str)
+    }
+
+    def valor(no: ast.expr | None) -> str | None:
+        if isinstance(no, ast.Constant) and isinstance(no.value, str):
+            return no.value
+        if isinstance(no, ast.Name):
+            return constantes.get(no.id)
+        return None
+
+    chamadas = []
+    for no in ast.walk(tree):
+        if (
+            isinstance(no, ast.Call)
+            and isinstance(no.func, ast.Attribute)
+            and no.func.attr == "from_pretrained"
+        ):
+            revisao = next((k.value for k in no.keywords if k.arg == "revision"), None)
+            modelo = no.args[0] if no.args else next(
+                (k.value for k in no.keywords if k.arg == "pretrained_model_name_or_path"), None
+            )
+            chamadas.append((valor(modelo), valor(revisao), no.lineno))
+    return chamadas
+
+
+def test_cpu_labs_download_models_at_pinned_revisions() -> None:
+    """Todo modelo que um lab de CPU baixa do Hub vem de um commit fixado e registrado."""
+    labs = sorted(
+        [*ROOT.glob("modulo-*/lab.py"), *ROOT.glob("modulo-*/lab_cpu.py")]
+    )
+    verificadas = 0
+    for lab in labs:
+        if "import mlx" in lab.read_text(encoding="utf-8"):
+            continue  # rota MLX: revisão ainda não fixada (ver EVIDENCIAS.md)
+        for modelo, revisao, linha in _pretrained_calls(lab):
+            onde = f"{lab.relative_to(ROOT)}:{linha}"
+            assert modelo in REVISOES_FIXADAS, f"{onde}: modelo sem revisão registrada"
+            assert revisao == REVISOES_FIXADAS[modelo], f"{onde}: revisão diverge do registro"
+            verificadas += 1
+    assert verificadas >= 20
+
+
+def test_pinned_revisions_are_full_commit_hashes() -> None:
+    for modelo, revisao in REVISOES_FIXADAS.items():
+        assert re.fullmatch(r"[0-9a-f]{40}", revisao), modelo
+    for modelo, revisao in REVISOES_EMBEDDINGS.items():
+        assert REVISOES_FIXADAS[modelo] == revisao, modelo
+
+
+def test_pretrained_keyword_and_missing_revision(tmp_path: Path) -> None:
+    script = tmp_path / "lab.py"
+    script.write_text('AutoModel.from_pretrained(pretrained_model_name_or_path="gpt2")\n', encoding="utf-8")
+    assert _pretrained_calls(script) == [("gpt2", None, 1)]

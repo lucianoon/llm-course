@@ -59,7 +59,9 @@ A infraestrutura para registrar reproduções já existe — use o helper
 Falta o trabalho de hardware, que nenhuma função substitui:
 
 - [ ] Executar E REGISTRAR (`resultados/`) a primeira reprodução de cada resultado destacado.
-- [ ] Fixar `revision` nos modelos do Hugging Face usados pelos labs.
+- [x] Fixar `revision` nos modelos do Hugging Face usados pelos labs de CPU
+      (registro em `tools/modelos.py`, conferido por teste).
+- [ ] Fixar `revision` nos modelos `mlx-community/*` dos labs MLX.
 - [ ] Registrar checksum e licença dos textos baixados.
 - [ ] Executar e registrar os labs MLX em Apple Silicon.
 - [ ] Fazer o CI validar o esquema dos JSONs e os números citados na documentação.
