@@ -7,7 +7,7 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --locked --extra cpu --extra dev
       - run: uv run pytest
       - run: uv run python -m tools.validate_labs --cpu-integration validation-artifacts
