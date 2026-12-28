@@ -10,10 +10,10 @@ import argparse
 import ast
 import json
 import os
+import platform
 import subprocess
 import sys
 import time
-import platform
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -97,8 +97,9 @@ CPU_INTEGRATION_LABS = [
 
 
 def validate_cpu_integration(output: Path) -> int:
-    from tools.modelos import REVISOES_FIXADAS
     from huggingface_hub import HfApi
+
+    from tools.modelos import REVISOES_FIXADAS
 
     output.mkdir(parents=True, exist_ok=False)
     report = {"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
@@ -108,7 +109,7 @@ def validate_cpu_integration(output: Path) -> int:
         try:
             actual = api.model_info(model, revision=revision).sha
             report["models"][model] = {"expected": revision, "actual": actual, "status": "PASS" if actual == revision else "FAIL"}
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - qualquer falha de consulta vira BLOCKED no relatório
             report["models"][model] = {"expected": revision, "status": "BLOCKED", "error": str(error)}
     for lab in CPU_INTEGRATION_LABS:
         start = time.monotonic()
@@ -116,7 +117,7 @@ def validate_cpu_integration(output: Path) -> int:
         code = None
         with log.open("w", encoding="utf-8") as stream:
             try:
-                code = subprocess.run([sys.executable, str(ROOT / lab)], cwd=ROOT,
+                code = subprocess.run([sys.executable, str(ROOT / lab)], cwd=ROOT, check=False,
                     stdout=stream, stderr=subprocess.STDOUT, timeout=7200,
                     env={**os.environ, "CUDA_VISIBLE_DEVICES": "", "MPLBACKEND": "Agg", "PYTHONUNBUFFERED": "1"}).returncode
                 status = "PASS" if code == 0 else "FAIL"
